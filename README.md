@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/banner.jpg" alt="List Cleaner Banner" width="100%" />
+</p>
+
 # List Cleaner
 
 A lightweight, open-source Windows standby memory monitor and cleaner written in pure C# (.NET Framework 4.x / WPF) with zero external dependencies.
