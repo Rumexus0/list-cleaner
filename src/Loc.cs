@@ -91,7 +91,7 @@ namespace ListCleaner
             { "btn_start", "START MONITORING" },
             { "btn_stop", "STOP" },
             { "btn_purge", "PURGE STANDBY LIST" },
-            { "footer", "List Cleaner v1.2  •  Open-Source ISLC Alternative  •  Close hides to system tray" },
+            { "footer", "List Cleaner v1.3  •  Open-Source ISLC Alternative  •  Close hides to system tray" },
 
             { "tray_open", "Open List Cleaner" },
             { "tray_start", "Start Monitoring" },
@@ -161,7 +161,7 @@ namespace ListCleaner
             { "btn_start", "İZLEMEYİ BAŞLAT" },
             { "btn_stop", "DURDUR" },
             { "btn_purge", "BELLEĞİ TEMİZLE" },
-            { "footer", "List Cleaner v1.2  •  Açık Kaynak ISLC Alternatifi  •  Kapatınca arka planda çalışır" },
+            { "footer", "List Cleaner v1.3  •  Açık Kaynak ISLC Alternatifi  •  Kapatınca arka planda çalışır" },
 
             { "tray_open", "List Cleaner'ı Aç" },
             { "tray_start", "İzlemeyi Başlat" },

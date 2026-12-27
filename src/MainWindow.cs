@@ -85,9 +85,9 @@ namespace ListCleaner
 
             Title = "List Cleaner";
             Width = 760;
-            Height = 560;
+            Height = 620;
             MinWidth = 700;
-            MinHeight = 520;
+            MinHeight = 600;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             ResizeMode = ResizeMode.CanMinimize;
             FontFamily = new FontFamily("Segoe UI");
@@ -205,22 +205,32 @@ namespace ListCleaner
             {
                 Width = 42,
                 Height = 42,
-                CornerRadius = new CornerRadius(11),
-                Background = new LinearGradientBrush(
-                    (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#06B6D4"),
-                    (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#10B981"),
-                    45),
+                CornerRadius = new CornerRadius(10),
+                ClipToBounds = true,
                 Margin = new Thickness(0, 0, 12, 0)
             };
-            logoBadge.Child = new TextBlock
+            try
             {
-                Text = "LC",
-                Foreground = Brushes.White,
-                FontWeight = FontWeights.Bold,
-                FontSize = 16,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            };
+                string exePath = System.Reflection.Assembly.GetExecutingAssembly().Location;
+                using (System.Drawing.Icon ico = System.Drawing.Icon.ExtractAssociatedIcon(exePath))
+                {
+                    if (ico != null)
+                    {
+                        System.Windows.Controls.Image logoImg = new System.Windows.Controls.Image
+                        {
+                            Source = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(
+                                ico.Handle,
+                                System.Windows.Int32Rect.Empty,
+                                System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions()),
+                            Width = 42,
+                            Height = 42,
+                            Stretch = Stretch.UniformToFill
+                        };
+                        logoBadge.Child = logoImg;
+                    }
+                }
+            }
+            catch { }
             Grid.SetColumn(logoBadge, 0);
             header.Children.Add(logoBadge);
 
