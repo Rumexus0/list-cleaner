@@ -92,30 +92,33 @@ namespace ListCleaner
                 return;
             }
 
-            bool createdNew = false;
+            bool ownsMutex = false;
             Mutex mutex = null;
             try
             {
+                bool createdNew;
                 mutex = new Mutex(true, MutexName, out createdNew);
+                ownsMutex = createdNew;
+                if (!createdNew)
+                {
+                    mutex.Dispose();
+                    return;
+                }
             }
             catch
             {
-                createdNew = true;
-            }
-
-            if (!createdNew)
-            {
-                return;
+                ownsMutex = false;
             }
 
             MonitoringEngine engine = new MonitoringEngine(config);
 
             EventWaitHandle purgeEvent = null;
             CancellationTokenSource ipcCts = new CancellationTokenSource();
+            Thread ipcThread = null;
             try
             {
                 purgeEvent = new EventWaitHandle(false, EventResetMode.AutoReset, PurgeEventName);
-                Thread ipcThread = new Thread(delegate()
+                ipcThread = new Thread(delegate()
                 {
                     WaitHandle[] handles = new WaitHandle[] { purgeEvent, ipcCts.Token.WaitHandle };
                     while (!ipcCts.IsCancellationRequested)
@@ -138,8 +141,20 @@ namespace ListCleaner
             app.Run(mainWindow);
 
             ipcCts.Cancel();
-            if (purgeEvent != null) purgeEvent.Close();
-            if (mutex != null) mutex.ReleaseMutex();
+            if (ipcThread != null)
+            {
+                try { ipcThread.Join(1000); } catch { }
+            }
+            ipcCts.Dispose();
+            if (purgeEvent != null) purgeEvent.Dispose();
+            if (mutex != null)
+            {
+                if (ownsMutex)
+                {
+                    try { mutex.ReleaseMutex(); } catch { }
+                }
+                mutex.Dispose();
+            }
         }
     }
 }

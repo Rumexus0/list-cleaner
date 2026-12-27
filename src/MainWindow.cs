@@ -24,7 +24,11 @@ namespace ListCleaner
         private bool _shownHiddenTip;
         private bool _capturingHotkey;
         private bool _suppressUiEvents;
+        private bool _taskSchedulerEnabled;
+        private bool _dirtyConfig;
 
+        private System.Drawing.Icon _trayIconResource;
+        private System.Windows.Media.Imaging.BitmapSource _cachedLogoSource;
         private Forms.NotifyIcon _trayIcon;
         private Forms.ToolStripMenuItem _trayOpenItem;
         private Forms.ToolStripMenuItem _trayToggleItem;
@@ -32,6 +36,8 @@ namespace ListCleaner
         private Forms.ToolStripMenuItem _trayExitItem;
         private HwndSource _hwndSource;
         private System.Windows.Threading.DispatcherTimer _idleRefreshTimer;
+        private System.Windows.Threading.DispatcherTimer _saveDebounceTimer;
+        private MemorySnapshot _lastSnapshot;
 
         // UI Elements
         private Grid _rootGrid;
@@ -43,9 +49,11 @@ namespace ListCleaner
 
         private TextBlock _totalMemVal;
         private TextBlock _availMemVal;
+        private Border _availBarTrack;
         private Border _availBarFill;
         private TextBlock _availPctText;
         private TextBlock _standbyVal;
+        private Border _standbyBarTrack;
         private Border _standbyBarFill;
         private TextBlock _standbyThreshText;
         private TextBlock _freeMemVal;
@@ -93,9 +101,13 @@ namespace ListCleaner
             FontFamily = new FontFamily("Segoe UI");
             Topmost = _config.AlwaysOnTop;
 
+            _taskSchedulerEnabled = TaskSchedulerHelper.IsEnabled();
+            LoadCachedIcons();
+
             BuildUi();
             SetupTrayIcon();
-            ApplyWindowIcon();
+            if (_cachedLogoSource != null)
+                this.Icon = _cachedLogoSource;
 
             _engine.SnapshotUpdated += OnSnapshotUpdated;
             _engine.ActiveStateChanged += OnActiveStateChanged;
@@ -104,6 +116,19 @@ namespace ListCleaner
             SourceInitialized += OnWindowSourceInitialized;
             Closing += OnWindowClosing;
             StateChanged += OnWindowStateChanged;
+            SizeChanged += delegate { if (_lastSnapshot != null) UpdateUiFromSnapshot(_lastSnapshot); };
+
+            _saveDebounceTimer = new System.Windows.Threading.DispatcherTimer();
+            _saveDebounceTimer.Interval = TimeSpan.FromMilliseconds(350);
+            _saveDebounceTimer.Tick += delegate
+            {
+                _saveDebounceTimer.Stop();
+                if (_dirtyConfig)
+                {
+                    _dirtyConfig = false;
+                    ConfigManager.Save(_config);
+                }
+            };
 
             _idleRefreshTimer = new System.Windows.Threading.DispatcherTimer();
             _idleRefreshTimer.Interval = TimeSpan.FromMilliseconds(1500);
@@ -121,16 +146,18 @@ namespace ListCleaner
             UpdateUiFromSnapshot(_engine.TakeSnapshot());
             UpdateActiveButtons(_engine.IsActive);
 
-            if (_config.StartMinimized || _startMinimizedArg)
+            Loaded += delegate
             {
-                Loaded += delegate
+                if (_lastSnapshot != null)
+                    UpdateUiFromSnapshot(_lastSnapshot);
+
+                if (_config.StartMinimized || _startMinimizedArg)
                 {
-                    WindowState = WindowState.Minimized;
-                    Hide();
+                    HideToTray(false);
                     if (!_engine.IsActive)
                         _engine.Start();
-                };
-            }
+                }
+            };
         }
 
         private Brush B(string hex)
@@ -146,7 +173,7 @@ namespace ListCleaner
                 _hwndSource.AddHook(WndProc);
 
             NativeMethods.SetWindowDarkTitleBar(hwnd, _config.DarkMode);
-            ApplyHotkeyRegistration();
+            ApplyHotkeyRegistration(false);
         }
 
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -159,7 +186,7 @@ namespace ListCleaner
             return IntPtr.Zero;
         }
 
-        private void ApplyHotkeyRegistration()
+        private void ApplyHotkeyRegistration(bool warnOnFailure)
         {
             if (_hwndSource == null) return;
             IntPtr hwnd = _hwndSource.Handle;
@@ -168,7 +195,11 @@ namespace ListCleaner
             if (_config.HotkeyEnabled && _config.HotkeyVKey > 0)
             {
                 uint mods = (uint)(_config.HotkeyModifiers | NativeMethods.MOD_NOREPEAT);
-                NativeMethods.RegisterHotKey(hwnd, HOTKEY_ID, mods, (uint)_config.HotkeyVKey);
+                bool ok = NativeMethods.RegisterHotKey(hwnd, HOTKEY_ID, mods, (uint)_config.HotkeyVKey);
+                if (!ok && warnOnFailure)
+                {
+                    MessageBox.Show(Loc.T("hotkey_err_msg"), Loc.T("hotkey_err_title"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
             }
         }
 
@@ -209,28 +240,16 @@ namespace ListCleaner
                 ClipToBounds = true,
                 Margin = new Thickness(0, 0, 12, 0)
             };
-            try
+            if (_cachedLogoSource != null)
             {
-                string exePath = System.Reflection.Assembly.GetExecutingAssembly().Location;
-                using (System.Drawing.Icon ico = System.Drawing.Icon.ExtractAssociatedIcon(exePath))
+                logoBadge.Child = new System.Windows.Controls.Image
                 {
-                    if (ico != null)
-                    {
-                        System.Windows.Controls.Image logoImg = new System.Windows.Controls.Image
-                        {
-                            Source = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(
-                                ico.Handle,
-                                System.Windows.Int32Rect.Empty,
-                                System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions()),
-                            Width = 42,
-                            Height = 42,
-                            Stretch = Stretch.UniformToFill
-                        };
-                        logoBadge.Child = logoImg;
-                    }
-                }
+                    Source = _cachedLogoSource,
+                    Width = 42,
+                    Height = 42,
+                    Stretch = Stretch.UniformToFill
+                };
             }
-            catch { }
             Grid.SetColumn(logoBadge, 0);
             header.Children.Add(logoBadge);
 
@@ -298,12 +317,12 @@ namespace ListCleaner
             for (int i = 0; i < 4; i++)
                 kpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            Border dummyBar1, dummyBar2;
+            Border dummyBar1, dummyBar2, dummyTrack1, dummyTrack2;
             TextBlock dummySub1;
-            kpiGrid.Children.Add(MakeKpiCard(0, Loc.T("kpi_total"), "#6366F1", cardBg, border, textPrimary, textMuted, out _totalMemVal, out dummyBar1, out dummySub1, Loc.T("kpi_phys_ram")));
-            kpiGrid.Children.Add(MakeKpiCard(1, Loc.T("kpi_avail"), "#10B981", cardBg, border, textPrimary, textMuted, out _availMemVal, out _availBarFill, out _availPctText, null));
-            kpiGrid.Children.Add(MakeKpiCard(2, Loc.T("kpi_standby"), "#06B6D4", cardBg, border, textPrimary, textMuted, out _standbyVal, out _standbyBarFill, out _standbyThreshText, null));
-            kpiGrid.Children.Add(MakeKpiCard(3, Loc.T("kpi_free"), "#F59E0B", cardBg, border, textPrimary, textMuted, out _freeMemVal, out dummyBar2, out _freeThreshText, null));
+            kpiGrid.Children.Add(MakeKpiCard(0, Loc.T("kpi_total"), "#6366F1", cardBg, border, textPrimary, textMuted, out _totalMemVal, out dummyTrack1, out dummyBar1, out dummySub1, Loc.T("kpi_phys_ram")));
+            kpiGrid.Children.Add(MakeKpiCard(1, Loc.T("kpi_avail"), "#10B981", cardBg, border, textPrimary, textMuted, out _availMemVal, out _availBarTrack, out _availBarFill, out _availPctText, null));
+            kpiGrid.Children.Add(MakeKpiCard(2, Loc.T("kpi_standby"), "#06B6D4", cardBg, border, textPrimary, textMuted, out _standbyVal, out _standbyBarTrack, out _standbyBarFill, out _standbyThreshText, null));
+            kpiGrid.Children.Add(MakeKpiCard(3, Loc.T("kpi_free"), "#F59E0B", cardBg, border, textPrimary, textMuted, out _freeMemVal, out dummyTrack2, out dummyBar2, out _freeThreshText, null));
 
             Grid.SetRow(kpiGrid, 1);
             _rootGrid.Children.Add(kpiGrid);
@@ -459,7 +478,7 @@ namespace ListCleaner
             _taskSchedulerCheck = new CheckBox
             {
                 Content = Loc.T("chk_task_sched"),
-                IsChecked = TaskSchedulerHelper.IsEnabled(),
+                IsChecked = _taskSchedulerEnabled,
                 Foreground = textPrimary,
                 FontSize = 12,
                 Margin = new Thickness(0, 0, 0, 8)
@@ -564,7 +583,7 @@ namespace ListCleaner
         }
 
         private Border MakeKpiCard(int col, string title, string accentHex, Brush cardBg, Brush border, Brush textPrimary, Brush textMuted,
-            out TextBlock valueText, out Border barFill, out TextBlock subText, string initialSub)
+            out TextBlock valueText, out Border barTrack, out Border barFill, out TextBlock subText, string initialSub)
         {
             Border card = new Border
             {
@@ -606,10 +625,11 @@ namespace ListCleaner
             };
             stack.Children.Add(valueText);
 
+            barTrack = null;
             barFill = null;
             if (col == 1 || col == 2)
             {
-                Border barTrack = new Border
+                barTrack = new Border
                 {
                     Height = 4,
                     CornerRadius = new CornerRadius(2),
@@ -766,15 +786,8 @@ namespace ListCleaner
         {
             _trayIcon = new Forms.NotifyIcon();
             _trayIcon.Text = "List Cleaner";
-            try
-            {
-                string exePath = System.Reflection.Assembly.GetExecutingAssembly().Location;
-                _trayIcon.Icon = System.Drawing.Icon.ExtractAssociatedIcon(exePath) ?? CreateAppIcon();
-            }
-            catch
-            {
-                _trayIcon.Icon = CreateAppIcon();
-            }
+            if (_trayIconResource != null)
+                _trayIcon.Icon = _trayIconResource;
             _trayIcon.Visible = true;
 
             Forms.ContextMenuStrip menu = new Forms.ContextMenuStrip();
@@ -800,47 +813,19 @@ namespace ListCleaner
             _trayIcon.DoubleClick += delegate { RestoreFromTray(); };
         }
 
-        private System.Drawing.Icon CreateAppIcon()
-        {
-            using (Bitmap bmp = new Bitmap(32, 32))
-            using (Graphics g = Graphics.FromImage(bmp))
-            {
-                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                g.Clear(System.Drawing.Color.Transparent);
-                using (System.Drawing.Drawing2D.LinearGradientBrush lgb = new System.Drawing.Drawing2D.LinearGradientBrush(
-                    new Rectangle(0, 0, 32, 32),
-                    System.Drawing.Color.FromArgb(6, 182, 212),
-                    System.Drawing.Color.FromArgb(16, 185, 129),
-                    45f))
-                {
-                    g.FillEllipse(lgb, 1, 1, 30, 30);
-                }
-                using (System.Drawing.Font f = new System.Drawing.Font("Segoe UI", 11, System.Drawing.FontStyle.Bold))
-                using (SolidBrush sb = new SolidBrush(System.Drawing.Color.White))
-                {
-                    StringFormat sf = new StringFormat();
-                    sf.Alignment = StringAlignment.Center;
-                    sf.LineAlignment = StringAlignment.Center;
-                    g.DrawString("LC", f, sb, new RectangleF(0, 1, 32, 32), sf);
-                }
-                return System.Drawing.Icon.FromHandle(bmp.GetHicon());
-            }
-        }
-
-        private void ApplyWindowIcon()
+        private void LoadCachedIcons()
         {
             try
             {
                 string exePath = System.Reflection.Assembly.GetExecutingAssembly().Location;
-                using (System.Drawing.Icon ico = System.Drawing.Icon.ExtractAssociatedIcon(exePath))
+                _trayIconResource = System.Drawing.Icon.ExtractAssociatedIcon(exePath);
+                if (_trayIconResource != null)
                 {
-                    if (ico != null)
-                    {
-                        this.Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(
-                            ico.Handle,
-                            System.Windows.Int32Rect.Empty,
-                            System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
-                    }
+                    _cachedLogoSource = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(
+                        _trayIconResource.Handle,
+                        System.Windows.Int32Rect.Empty,
+                        System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+                    _cachedLogoSource.Freeze();
                 }
             }
             catch { }
@@ -882,11 +867,26 @@ namespace ListCleaner
             }
 
             if (_idleRefreshTimer != null) _idleRefreshTimer.Stop();
-            if (_hwndSource != null) NativeMethods.UnregisterHotKey(_hwndSource.Handle, HOTKEY_ID);
+            if (_saveDebounceTimer != null) _saveDebounceTimer.Stop();
+            if (_dirtyConfig)
+            {
+                _dirtyConfig = false;
+                ConfigManager.Save(_config);
+            }
+            if (_hwndSource != null)
+            {
+                NativeMethods.UnregisterHotKey(_hwndSource.Handle, HOTKEY_ID);
+                _hwndSource.RemoveHook(WndProc);
+            }
             if (_trayIcon != null)
             {
                 _trayIcon.Visible = false;
                 _trayIcon.Dispose();
+            }
+            if (_trayIconResource != null)
+            {
+                _trayIconResource.Dispose();
+                _trayIconResource = null;
             }
             _engine.Dispose();
         }
@@ -947,23 +947,26 @@ namespace ListCleaner
         private void UpdateUiFromSnapshot(MemorySnapshot snap)
         {
             if (snap == null) return;
+            _lastSnapshot = snap;
 
             _totalMemVal.Text = string.Format("{0:N0} MB", snap.TotalMemoryMB);
             _availMemVal.Text = string.Format("{0:N0} MB", snap.AvailableMemoryMB);
             _standbyVal.Text = string.Format("{0:N0} MB", snap.StandbyListMB);
             _freeMemVal.Text = string.Format("{0:N0} MB", snap.FreeMemoryMB);
 
+            double availTrackWidth = (_availBarTrack != null && _availBarTrack.ActualWidth > 0) ? _availBarTrack.ActualWidth : 130.0;
             double availRatio = snap.TotalMemoryMB > 0 ? (double)snap.AvailableMemoryMB / snap.TotalMemoryMB : 0;
             if (availRatio > 1) availRatio = 1;
-            _availBarFill.Width = Math.Max(0, 130.0 * availRatio);
+            _availBarFill.Width = Math.Max(0, availTrackWidth * availRatio);
             _availPctText.Text = Loc.F("kpi_free_pct", availRatio * 100.0);
 
             ulong listThresh = 1024;
             ulong.TryParse(_config.StandbyListValue, out listThresh);
             if (listThresh < 1) listThresh = 1;
+            double standbyTrackWidth = (_standbyBarTrack != null && _standbyBarTrack.ActualWidth > 0) ? _standbyBarTrack.ActualWidth : 130.0;
             double standbyRatio = (double)snap.StandbyListMB / listThresh;
             if (standbyRatio > 1) standbyRatio = 1;
-            _standbyBarFill.Width = Math.Max(0, 130.0 * standbyRatio);
+            _standbyBarFill.Width = Math.Max(0, standbyTrackWidth * standbyRatio);
             _standbyThreshText.Text = Loc.F("kpi_trig_gte", listThresh);
 
             ulong freeThresh = 8192;
@@ -991,22 +994,61 @@ namespace ListCleaner
             }
         }
 
+        private void ScheduleConfigSave()
+        {
+            _dirtyConfig = true;
+            if (_saveDebounceTimer != null)
+            {
+                _saveDebounceTimer.Stop();
+                _saveDebounceTimer.Start();
+            }
+        }
+
         private void OnRuleChanged(object sender, TextChangedEventArgs e)
         {
             if (_suppressUiEvents) return;
-            _config.StandbyListValue = (_standbyInput.Text ?? "1024").Trim();
-            _config.FreeMemoryValue = (_freeInput.Text ?? "8192").Trim();
-            _config.PollingRateSTR = (_pollingInput.Text ?? "1000").Trim();
 
-            float wanted;
-            if (float.TryParse(_wantedResInput.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out wanted))
+            bool changed = false;
+            ulong parsedVal;
+
+            string sbText = (_standbyInput.Text ?? "").Trim();
+            if (ulong.TryParse(sbText, out parsedVal) && parsedVal >= 1)
             {
-                if (wanted >= 0.1f && wanted <= 15.625f)
-                    _config.WantedResolution = wanted;
+                _config.StandbyListValue = sbText;
+                changed = true;
             }
 
-            ConfigManager.Save(_config);
-            _engine.UpdateConfig(_config);
+            string fmText = (_freeInput.Text ?? "").Trim();
+            if (ulong.TryParse(fmText, out parsedVal))
+            {
+                _config.FreeMemoryValue = fmText;
+                changed = true;
+            }
+
+            int pollVal;
+            string prText = (_pollingInput.Text ?? "").Trim();
+            if (int.TryParse(prText, out pollVal) && pollVal >= 100 && pollVal <= 60000)
+            {
+                _config.PollingRateSTR = prText;
+                changed = true;
+            }
+
+            string wrText = (_wantedResInput.Text ?? "").Trim().Replace(',', '.');
+            float wanted;
+            if (float.TryParse(wrText, NumberStyles.Float, CultureInfo.InvariantCulture, out wanted))
+            {
+                if (wanted >= 0.1f && wanted <= 15.625f)
+                {
+                    _config.WantedResolution = wanted;
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                ScheduleConfigSave();
+                _engine.UpdateConfig(_config);
+            }
         }
 
         private void OnOptionChanged(object sender, RoutedEventArgs e)
@@ -1024,7 +1066,11 @@ namespace ListCleaner
             bool enable = _taskSchedulerCheck.IsChecked == true;
             string exePath = System.Reflection.Assembly.GetExecutingAssembly().Location;
             bool ok = TaskSchedulerHelper.SetEnabled(enable, exePath);
-            if (!ok)
+            if (ok)
+            {
+                _taskSchedulerEnabled = enable;
+            }
+            else
             {
                 _suppressUiEvents = true;
                 _taskSchedulerCheck.IsChecked = !enable;
@@ -1038,7 +1084,7 @@ namespace ListCleaner
             if (_suppressUiEvents) return;
             _config.HotkeyEnabled = _hotkeyCheck.IsChecked == true;
             ConfigManager.Save(_config);
-            ApplyHotkeyRegistration();
+            ApplyHotkeyRegistration(true);
         }
 
         private void OnHotkeyPreviewKeyDown(object sender, KeyEventArgs e)
@@ -1059,12 +1105,19 @@ namespace ListCleaner
             if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) mods |= NativeMethods.MOD_SHIFT;
             if ((Keyboard.Modifiers & ModifierKeys.Windows) != 0) mods |= NativeMethods.MOD_WIN;
 
+            bool isFunctionKey = (key >= Key.F1 && key <= Key.F24);
+            if (mods == 0 && !isFunctionKey)
+            {
+                _hotkeyBox.Text = Loc.T("hotkey_mod_req");
+                return;
+            }
+
             _config.HotkeyModifiers = mods;
             _config.HotkeyVKey = KeyInterop.VirtualKeyFromKey(key);
             _hotkeyBox.Text = FormatHotkey(mods, _config.HotkeyVKey);
             _capturingHotkey = false;
             ConfigManager.Save(_config);
-            ApplyHotkeyRegistration();
+            ApplyHotkeyRegistration(true);
             Keyboard.ClearFocus();
         }
 
@@ -1082,10 +1135,10 @@ namespace ListCleaner
 
         private void OnExclusionClick(object sender, RoutedEventArgs e)
         {
-            ExclusionWindow win = new ExclusionWindow(_config, _config.DarkMode);
+            ExclusionWindow win = new ExclusionWindow(_engine, _config.DarkMode);
             win.Owner = this;
             win.ShowDialog();
-            int exclCount = _config.ExclusionList != null ? _config.ExclusionList.Count : 0;
+            int exclCount = _engine.GetExclusionsSnapshot().Count;
             _exclusionBtn.Content = Loc.F("btn_exclusion", exclCount);
         }
 

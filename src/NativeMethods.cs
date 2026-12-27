@@ -165,6 +165,12 @@ namespace ListCleaner
         [DllImport("dwmapi.dll")]
         public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool DestroyIcon(IntPtr hIcon);
+
+        private static bool _privilegesEnabled;
+
         public static bool EnablePrivilege(string privilegeName)
         {
             IntPtr hToken = IntPtr.Zero;
@@ -229,8 +235,12 @@ namespace ListCleaner
         public static bool PurgeStandbyList(out uint ntStatus)
         {
             ntStatus = 0xC0000001;
-            EnablePrivilege(SE_PROFILE_SINGLE_PROCESS_NAME);
-            EnablePrivilege(SE_INCREASE_QUOTA_NAME);
+            if (!_privilegesEnabled)
+            {
+                bool p1 = EnablePrivilege(SE_PROFILE_SINGLE_PROCESS_NAME);
+                bool p2 = EnablePrivilege(SE_INCREASE_QUOTA_NAME);
+                _privilegesEnabled = p1 && p2;
+            }
 
             int command = MemoryPurgeStandbyList;
             IntPtr ptr = Marshal.AllocHGlobal(sizeof(int));
@@ -238,6 +248,12 @@ namespace ListCleaner
             {
                 Marshal.WriteInt32(ptr, command);
                 ntStatus = NtSetSystemInformation(SystemMemoryListInformation, ptr, sizeof(int));
+                if (ntStatus == 0xC0000061) // STATUS_PRIVILEGE_NOT_HELD
+                {
+                    EnablePrivilege(SE_PROFILE_SINGLE_PROCESS_NAME);
+                    EnablePrivilege(SE_INCREASE_QUOTA_NAME);
+                    ntStatus = NtSetSystemInformation(SystemMemoryListInformation, ptr, sizeof(int));
+                }
                 return ntStatus == 0;
             }
             finally

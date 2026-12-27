@@ -28,6 +28,7 @@ namespace ListCleaner
         private bool _isActive;
         private bool _timerApplied;
         private float _appliedResolutionMs;
+        private int _purgingFlag;
         private AppConfig _config;
 
         public event Action<MemorySnapshot> SnapshotUpdated;
@@ -57,6 +58,63 @@ namespace ListCleaner
                     ApplyOrReleaseTimerLocked();
                 }
             }
+        }
+
+        public List<string> GetExclusionsSnapshot()
+        {
+            lock (_sync)
+            {
+                if (_config == null || _config.ExclusionList == null)
+                    return new List<string>();
+                return new List<string>(_config.ExclusionList);
+            }
+        }
+
+        public bool AddExclusion(string name)
+        {
+            name = (name ?? "").Trim();
+            if (name.Length == 0) return false;
+
+            lock (_sync)
+            {
+                List<string> next = _config.ExclusionList != null
+                    ? new List<string>(_config.ExclusionList)
+                    : new List<string>();
+
+                for (int i = 0; i < next.Count; i++)
+                {
+                    if (string.Equals(next[i], name, StringComparison.OrdinalIgnoreCase))
+                        return false;
+                }
+                next.Add(name);
+                _config.ExclusionList = next;
+            }
+            ConfigManager.Save(_config);
+            return true;
+        }
+
+        public bool RemoveExclusion(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            bool removed = false;
+            lock (_sync)
+            {
+                if (_config.ExclusionList == null) return false;
+                List<string> next = new List<string>(_config.ExclusionList);
+                for (int i = next.Count - 1; i >= 0; i--)
+                {
+                    if (string.Equals(next[i], name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        next.RemoveAt(i);
+                        removed = true;
+                    }
+                }
+                if (removed)
+                    _config.ExclusionList = next;
+            }
+            if (removed)
+                ConfigManager.Save(_config);
+            return removed;
         }
 
         public MemorySnapshot TakeSnapshot()
@@ -160,13 +218,18 @@ namespace ListCleaner
 
                 if (!_timerApplied || Math.Abs(_appliedResolutionMs - wanted) > 0.001f)
                 {
-                    if (_timerApplied)
-                        NativeMethods.ReleaseTimerResolutionMs(_appliedResolutionMs);
+                    float oldRes = _appliedResolutionMs;
+                    bool hadOld = _timerApplied;
 
+                    // Request new resolution BEFORE releasing old to avoid gap back to 15.625ms
                     float actual;
-                    NativeMethods.SetTimerResolutionMs(wanted, out actual);
-                    _appliedResolutionMs = wanted;
-                    _timerApplied = true;
+                    if (NativeMethods.SetTimerResolutionMs(wanted, out actual))
+                    {
+                        if (hadOld)
+                            NativeMethods.ReleaseTimerResolutionMs(oldRes);
+                        _appliedResolutionMs = wanted;
+                        _timerApplied = true;
+                    }
                 }
             }
             else if (_timerApplied)
@@ -178,26 +241,44 @@ namespace ListCleaner
 
         public bool PurgeNow()
         {
-            MemorySnapshot before = TakeSnapshot();
-            ulong standbyBefore = before.StandbyListMB;
+            if (Interlocked.CompareExchange(ref _purgingFlag, 1, 0) != 0)
+                return false;
 
-            uint ntStatus;
-            bool ok = NativeMethods.PurgeStandbyList(out ntStatus);
-            if (ok)
+            try
             {
-                MemorySnapshot after = TakeSnapshot();
-                ulong reclaimed = standbyBefore > after.StandbyListMB ? (standbyBefore - after.StandbyListMB) : standbyBefore;
-                PurgeCount++;
-                TotalPurgedMB += reclaimed;
-                LastPurgeTime = DateTime.Now;
+                MemorySnapshot before = TakeSnapshot();
+                ulong standbyBefore = before.StandbyListMB;
 
-                if (PurgeCompleted != null)
-                    PurgeCompleted(PurgeCount, TotalPurgedMB, LastPurgeTime.Value);
+                uint ntStatus;
+                bool ok = NativeMethods.PurgeStandbyList(out ntStatus);
+                if (ok)
+                {
+                    MemorySnapshot after = TakeSnapshot();
+                    ulong reclaimed = standbyBefore > after.StandbyListMB ? (standbyBefore - after.StandbyListMB) : 0;
+                    int newCount;
+                    ulong newTotal;
+                    DateTime when = DateTime.Now;
+                    lock (_sync)
+                    {
+                        PurgeCount++;
+                        TotalPurgedMB += reclaimed;
+                        LastPurgeTime = when;
+                        newCount = PurgeCount;
+                        newTotal = TotalPurgedMB;
+                    }
 
-                if (SnapshotUpdated != null)
-                    SnapshotUpdated(after);
+                    if (PurgeCompleted != null)
+                        PurgeCompleted(newCount, newTotal, when);
+
+                    if (SnapshotUpdated != null)
+                        SnapshotUpdated(after);
+                }
+                return ok;
             }
-            return ok;
+            finally
+            {
+                Interlocked.Exchange(ref _purgingFlag, 0);
+            }
         }
 
         public bool EvaluateAndPurgeIfNeeded(MemorySnapshot snap)

@@ -91,7 +91,7 @@ namespace ListCleaner
             { "btn_start", "START MONITORING" },
             { "btn_stop", "STOP" },
             { "btn_purge", "PURGE STANDBY LIST" },
-            { "footer", "List Cleaner v1.3  •  Open-Source ISLC Alternative  •  Close hides to system tray" },
+            { "footer", "List Cleaner v1.4  •  Open-Source ISLC Alternative  •  Close hides to system tray" },
 
             { "tray_open", "Open List Cleaner" },
             { "tray_start", "Start Monitoring" },
@@ -102,6 +102,9 @@ namespace ListCleaner
 
             { "task_err_title", "Task Scheduler" },
             { "task_err_msg", "Could not update Task Scheduler entry. Ensure List Cleaner is running as Administrator." },
+            { "hotkey_err_title", "Global Hotkey" },
+            { "hotkey_err_msg", "Could not register hotkey. It may already be in use by another application." },
+            { "hotkey_mod_req", "Use Ctrl/Alt/Shift/Win + a key (or F1–F24)." },
 
             { "excl_title", "Exclusion List — List Cleaner" },
             { "excl_heading", "Exclusion List" },
@@ -161,7 +164,7 @@ namespace ListCleaner
             { "btn_start", "İZLEMEYİ BAŞLAT" },
             { "btn_stop", "DURDUR" },
             { "btn_purge", "BELLEĞİ TEMİZLE" },
-            { "footer", "List Cleaner v1.3  •  Açık Kaynak ISLC Alternatifi  •  Kapatınca arka planda çalışır" },
+            { "footer", "List Cleaner v1.4  •  Açık Kaynak ISLC Alternatifi  •  Kapatınca arka planda çalışır" },
 
             { "tray_open", "List Cleaner'ı Aç" },
             { "tray_start", "İzlemeyi Başlat" },
@@ -172,6 +175,9 @@ namespace ListCleaner
 
             { "task_err_title", "Görev Zamanlayıcı" },
             { "task_err_msg", "Görev Zamanlayıcı kaydı güncellenemedi. List Cleaner'ı Yönetici olarak çalıştırdığınızdan emin olun." },
+            { "hotkey_err_title", "Genel Kısayol" },
+            { "hotkey_err_msg", "Kısayol kaydedilemedi. Başka bir uygulama tarafından kullanılıyor olabilir." },
+            { "hotkey_mod_req", "Ctrl/Alt/Shift/Win + bir tuş (veya F1–F24) kullanın." },
 
             { "excl_title", "Hariç Tutulanlar — List Cleaner" },
             { "excl_heading", "Hariç Tutulanlar" },

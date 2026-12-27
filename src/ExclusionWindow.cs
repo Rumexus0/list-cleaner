@@ -9,7 +9,7 @@ namespace ListCleaner
 {
     public class ExclusionWindow : Window
     {
-        private readonly AppConfig _config;
+        private readonly MonitoringEngine _engine;
         private readonly bool _darkMode;
         private ListBox _listBox;
         private ComboBox _processCombo;
@@ -17,9 +17,9 @@ namespace ListCleaner
         private Button _addBtn;
         private Button _removeBtn;
 
-        public ExclusionWindow(AppConfig config, bool darkMode)
+        public ExclusionWindow(MonitoringEngine engine, bool darkMode)
         {
-            _config = config;
+            _engine = engine;
             _darkMode = darkMode;
 
             Title = Loc.T("excl_title");
@@ -237,9 +237,9 @@ namespace ListCleaner
         private void RefreshExclusionList()
         {
             _listBox.Items.Clear();
-            if (_config.ExclusionList == null) return;
-            for (int i = 0; i < _config.ExclusionList.Count; i++)
-                _listBox.Items.Add(_config.ExclusionList[i]);
+            List<string> items = _engine.GetExclusionsSnapshot();
+            for (int i = 0; i < items.Count; i++)
+                _listBox.Items.Add(items[i]);
         }
 
         private void OnAddClick(object sender, RoutedEventArgs e)
@@ -247,25 +247,9 @@ namespace ListCleaner
             string name = (_customTextBox.Text ?? "").Trim();
             if (name.Length == 0) return;
 
-            if (_config.ExclusionList == null)
-                _config.ExclusionList = new List<string>();
-
-            bool exists = false;
-            for (int i = 0; i < _config.ExclusionList.Count; i++)
-            {
-                if (string.Equals(_config.ExclusionList[i], name, StringComparison.OrdinalIgnoreCase))
-                {
-                    exists = true;
-                    break;
-                }
-            }
-
-            if (!exists)
-            {
-                _config.ExclusionList.Add(name);
-                ConfigManager.Save(_config);
+            if (_engine.AddExclusion(name))
                 RefreshExclusionList();
-            }
+
             _customTextBox.Text = "";
         }
 
@@ -273,13 +257,8 @@ namespace ListCleaner
         {
             if (_listBox.SelectedItem == null) return;
             string selected = _listBox.SelectedItem.ToString();
-            for (int i = _config.ExclusionList.Count - 1; i >= 0; i--)
-            {
-                if (string.Equals(_config.ExclusionList[i], selected, StringComparison.OrdinalIgnoreCase))
-                    _config.ExclusionList.RemoveAt(i);
-            }
-            ConfigManager.Save(_config);
-            RefreshExclusionList();
+            if (_engine.RemoveExclusion(selected))
+                RefreshExclusionList();
         }
     }
 }

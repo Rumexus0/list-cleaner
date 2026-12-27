@@ -85,21 +85,51 @@ namespace ListCleaner
                 JavaScriptSerializer serializer = new JavaScriptSerializer();
                 string raw = serializer.Serialize(cfg);
                 string pretty = PrettyPrintJson(raw);
-                File.WriteAllText(ConfigPath, pretty, Encoding.UTF8);
+                string tmpPath = ConfigPath + ".tmp";
+                File.WriteAllText(tmpPath, pretty, Encoding.UTF8);
+                if (File.Exists(ConfigPath))
+                {
+                    File.Replace(tmpPath, ConfigPath, null, true);
+                }
+                else
+                {
+                    File.Move(tmpPath, ConfigPath);
+                }
             }
-            catch { }
+            catch
+            {
+                try
+                {
+                    string tmpPath = ConfigPath + ".tmp";
+                    if (File.Exists(tmpPath)) File.Delete(tmpPath);
+                }
+                catch { }
+            }
         }
 
         private static string PrettyPrintJson(string json)
         {
             StringBuilder sb = new StringBuilder();
             bool inQuotes = false;
+            bool escaped = false;
             int indent = 0;
 
             for (int i = 0; i < json.Length; i++)
             {
                 char ch = json[i];
-                if (ch == '"' && (i == 0 || json[i - 1] != '\\'))
+                if (escaped)
+                {
+                    sb.Append(ch);
+                    escaped = false;
+                    continue;
+                }
+                if (ch == '\\' && inQuotes)
+                {
+                    sb.Append(ch);
+                    escaped = true;
+                    continue;
+                }
+                if (ch == '"')
                 {
                     inQuotes = !inQuotes;
                     sb.Append(ch);
