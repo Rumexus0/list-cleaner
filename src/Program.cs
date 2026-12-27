@@ -73,6 +73,7 @@ namespace ListCleaner
             }
 
             AppConfig config = ConfigManager.Load();
+            Loc.Init(config.Language);
             if (!string.IsNullOrEmpty(argPolling))
                 config.PollingRateSTR = argPolling;
             if (!string.IsNullOrEmpty(argListSize) && !string.IsNullOrEmpty(argFreeMem))

@@ -22,7 +22,7 @@ namespace ListCleaner
             _config = config;
             _darkMode = darkMode;
 
-            Title = "Exclusion List — List Cleaner";
+            Title = Loc.T("excl_title");
             Width = 460;
             Height = 440;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -68,14 +68,14 @@ namespace ListCleaner
             StackPanel header = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
             header.Children.Add(new TextBlock
             {
-                Text = "Exclusion List",
+                Text = Loc.T("excl_heading"),
                 FontSize = 18,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = textPrimary
             });
             header.Children.Add(new TextBlock
             {
-                Text = "Auto-purge pauses while any listed process is running.",
+                Text = Loc.T("excl_desc"),
                 FontSize = 12,
                 Foreground = textMuted,
                 Margin = new Thickness(0, 3, 0, 0)
@@ -117,7 +117,7 @@ namespace ListCleaner
             StackPanel addStack = new StackPanel();
             addStack.Children.Add(new TextBlock
             {
-                Text = "Add running process or type name (e.g. game.exe)",
+                Text = Loc.T("excl_hint"),
                 FontSize = 11,
                 Foreground = textMuted,
                 Margin = new Thickness(0, 0, 0, 6)
@@ -141,7 +141,7 @@ namespace ListCleaner
             Grid.SetColumn(_processCombo, 0);
             comboRow.Children.Add(_processCombo);
 
-            Button refreshBtn = MakeButton("Refresh", _darkMode ? "#1E293B" : "#E2E8F0", textPrimary, 72, 30);
+            Button refreshBtn = MakeButton(Loc.T("excl_refresh"), _darkMode ? "#1E293B" : "#E2E8F0", textPrimary, 72, 30);
             refreshBtn.Click += delegate { RefreshProcessList(); };
             Grid.SetColumn(refreshBtn, 1);
             comboRow.Children.Add(refreshBtn);
@@ -166,7 +166,7 @@ namespace ListCleaner
             Grid.SetColumn(_customTextBox, 0);
             inputRow.Children.Add(_customTextBox);
 
-            _addBtn = MakeButton("Add", accent.ToString(), Brushes.White, 72, 32);
+            _addBtn = MakeButton(Loc.T("excl_add"), accent.ToString(), Brushes.White, 72, 32);
             _addBtn.Click += OnAddClick;
             Grid.SetColumn(_addBtn, 1);
             inputRow.Children.Add(_addBtn);
@@ -182,12 +182,12 @@ namespace ListCleaner
             footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            _removeBtn = MakeButton("Remove Selected", danger.ToString(), Brushes.White, 130, 34);
+            _removeBtn = MakeButton(Loc.T("excl_remove"), danger.ToString(), Brushes.White, 130, 34);
             _removeBtn.Click += OnRemoveClick;
             Grid.SetColumn(_removeBtn, 0);
             footer.Children.Add(_removeBtn);
 
-            Button closeBtn = MakeButton("Done", _darkMode ? "#1E293B" : "#E2E8F0", textPrimary, 90, 34);
+            Button closeBtn = MakeButton(Loc.T("excl_done"), _darkMode ? "#1E293B" : "#E2E8F0", textPrimary, 90, 34);
             closeBtn.Click += delegate { Close(); };
             Grid.SetColumn(closeBtn, 2);
             footer.Children.Add(closeBtn);

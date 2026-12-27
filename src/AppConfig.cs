@@ -20,6 +20,7 @@ namespace ListCleaner
         public bool HotkeyEnabled { get; set; }
         public int HotkeyModifiers { get; set; }
         public int HotkeyVKey { get; set; }
+        public string Language { get; set; }
 
         public AppConfig()
         {
@@ -35,6 +36,7 @@ namespace ListCleaner
             HotkeyEnabled = false;
             HotkeyModifiers = NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT;
             HotkeyVKey = 0x50; // P
+            Language = "";
         }
     }
 

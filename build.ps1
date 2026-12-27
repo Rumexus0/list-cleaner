@@ -7,6 +7,7 @@ $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $wpfDir = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF"
 
 $sources = @(
+    (Join-Path $srcDir "Loc.cs"),
     (Join-Path $srcDir "NativeMethods.cs"),
     (Join-Path $srcDir "AppConfig.cs"),
     (Join-Path $srcDir "MonitoringEngine.cs"),

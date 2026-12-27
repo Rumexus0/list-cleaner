@@ -25,7 +25,10 @@ namespace ListCleaner
         private bool _suppressUiEvents;
 
         private Forms.NotifyIcon _trayIcon;
+        private Forms.ToolStripMenuItem _trayOpenItem;
         private Forms.ToolStripMenuItem _trayToggleItem;
+        private Forms.ToolStripMenuItem _trayPurgeItem;
+        private Forms.ToolStripMenuItem _trayExitItem;
         private HwndSource _hwndSource;
         private System.Windows.Threading.DispatcherTimer _idleRefreshTimer;
 
@@ -33,6 +36,7 @@ namespace ListCleaner
         private Grid _rootGrid;
         private Border _statusPill;
         private TextBlock _statusPillText;
+        private Button _langBtn;
         private Button _themeBtn;
         private Button _pinBtn;
 
@@ -237,7 +241,7 @@ namespace ListCleaner
             };
             _statusPillText = new TextBlock
             {
-                Text = "IDLE",
+                Text = Loc.T("status_idle"),
                 FontSize = 10,
                 FontWeight = FontWeights.Bold,
                 Foreground = Brushes.White
@@ -248,7 +252,7 @@ namespace ListCleaner
 
             titleStack.Children.Add(new TextBlock
             {
-                Text = "Intelligent Standby Memory Monitor & Cleaner",
+                Text = Loc.T("subtitle"),
                 FontSize = 11.5,
                 Foreground = textMuted,
                 Margin = new Thickness(0, 1, 0, 0)
@@ -257,12 +261,17 @@ namespace ListCleaner
             header.Children.Add(titleStack);
 
             StackPanel headerActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            _pinBtn = MakePillButton(_config.AlwaysOnTop ? "Pinned" : "Pin", _config.AlwaysOnTop ? "#0EA5E9" : (dark ? "#1E293B" : "#E2E8F0"), _config.AlwaysOnTop ? Brushes.White : textPrimary, 66, 30);
+            _langBtn = MakePillButton(Loc.T("lang_btn"), dark ? "#1E293B" : "#E2E8F0", textPrimary, 46, 30);
+            _langBtn.Margin = new Thickness(0, 0, 8, 0);
+            _langBtn.Click += OnLangToggle;
+            headerActions.Children.Add(_langBtn);
+
+            _pinBtn = MakePillButton(_config.AlwaysOnTop ? Loc.T("pinned") : Loc.T("pin"), _config.AlwaysOnTop ? "#0EA5E9" : (dark ? "#1E293B" : "#E2E8F0"), _config.AlwaysOnTop ? Brushes.White : textPrimary, 72, 30);
             _pinBtn.Margin = new Thickness(0, 0, 8, 0);
             _pinBtn.Click += OnPinToggle;
             headerActions.Children.Add(_pinBtn);
 
-            _themeBtn = MakePillButton(dark ? "Light" : "Dark", dark ? "#1E293B" : "#E2E8F0", textPrimary, 66, 30);
+            _themeBtn = MakePillButton(dark ? Loc.T("theme_light") : Loc.T("theme_dark"), dark ? "#1E293B" : "#E2E8F0", textPrimary, 66, 30);
             _themeBtn.Click += OnThemeToggle;
             headerActions.Children.Add(_themeBtn);
 
@@ -279,10 +288,10 @@ namespace ListCleaner
 
             Border dummyBar1, dummyBar2;
             TextBlock dummySub1;
-            kpiGrid.Children.Add(MakeKpiCard(0, "TOTAL MEMORY", "#6366F1", cardBg, border, textPrimary, textMuted, out _totalMemVal, out dummyBar1, out dummySub1, "Physical RAM"));
-            kpiGrid.Children.Add(MakeKpiCard(1, "AVAILABLE", "#10B981", cardBg, border, textPrimary, textMuted, out _availMemVal, out _availBarFill, out _availPctText, null));
-            kpiGrid.Children.Add(MakeKpiCard(2, "STANDBY LIST", "#06B6D4", cardBg, border, textPrimary, textMuted, out _standbyVal, out _standbyBarFill, out _standbyThreshText, null));
-            kpiGrid.Children.Add(MakeKpiCard(3, "FREE MEMORY", "#F59E0B", cardBg, border, textPrimary, textMuted, out _freeMemVal, out dummyBar2, out _freeThreshText, null));
+            kpiGrid.Children.Add(MakeKpiCard(0, Loc.T("kpi_total"), "#6366F1", cardBg, border, textPrimary, textMuted, out _totalMemVal, out dummyBar1, out dummySub1, Loc.T("kpi_phys_ram")));
+            kpiGrid.Children.Add(MakeKpiCard(1, Loc.T("kpi_avail"), "#10B981", cardBg, border, textPrimary, textMuted, out _availMemVal, out _availBarFill, out _availPctText, null));
+            kpiGrid.Children.Add(MakeKpiCard(2, Loc.T("kpi_standby"), "#06B6D4", cardBg, border, textPrimary, textMuted, out _standbyVal, out _standbyBarFill, out _standbyThreshText, null));
+            kpiGrid.Children.Add(MakeKpiCard(3, Loc.T("kpi_free"), "#F59E0B", cardBg, border, textPrimary, textMuted, out _freeMemVal, out dummyBar2, out _freeThreshText, null));
 
             Grid.SetRow(kpiGrid, 1);
             _rootGrid.Children.Add(kpiGrid);
@@ -301,11 +310,11 @@ namespace ListCleaner
             for (int i = 0; i < 5; i++)
                 stripGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            stripGrid.Children.Add(MakeStatCell(0, "PURGED", "0", textPrimary, textMuted, out _statsPurgedText));
-            stripGrid.Children.Add(MakeStatCell(1, "FREED TOTAL", "0 MB", textPrimary, textMuted, out _statsFreedText));
-            stripGrid.Children.Add(MakeStatCell(2, "LAST PURGE", "Never", textPrimary, textMuted, out _statsLastText));
-            stripGrid.Children.Add(MakeStatCell(3, "PAGE FILE", "--", textPrimary, textMuted, out _statsPageFileText));
-            stripGrid.Children.Add(MakeStatCell(4, "TIMER TYPE", _engine.PerformanceTimerType, textPrimary, textMuted, out _statsTimerTypeText));
+            stripGrid.Children.Add(MakeStatCell(0, Loc.T("stat_purged"), "0", textPrimary, textMuted, out _statsPurgedText));
+            stripGrid.Children.Add(MakeStatCell(1, Loc.T("stat_freed"), "0 MB", textPrimary, textMuted, out _statsFreedText));
+            stripGrid.Children.Add(MakeStatCell(2, Loc.T("stat_last"), Loc.T("stat_never"), textPrimary, textMuted, out _statsLastText));
+            stripGrid.Children.Add(MakeStatCell(3, Loc.T("stat_pagefile"), "--", textPrimary, textMuted, out _statsPageFileText));
+            stripGrid.Children.Add(MakeStatCell(4, Loc.T("stat_timer_type"), _engine.PerformanceTimerType, textPrimary, textMuted, out _statsTimerTypeText));
 
             statsStrip.Child = stripGrid;
             Grid.SetRow(statsStrip, 2);
@@ -329,24 +338,24 @@ namespace ListCleaner
             StackPanel rulesStack = new StackPanel();
             rulesStack.Children.Add(new TextBlock
             {
-                Text = "AUTO-PURGE RULES",
+                Text = Loc.T("sec_rules"),
                 FontSize = 11,
                 FontWeight = FontWeights.Bold,
                 Foreground = B("#06B6D4"),
                 Margin = new Thickness(0, 0, 0, 10)
             });
 
-            _standbyInput = AddLabeledInput(rulesStack, "List size is at least (MB)", _config.StandbyListValue, inputBg, border, textPrimary, textMuted);
+            _standbyInput = AddLabeledInput(rulesStack, Loc.T("lbl_list_size"), _config.StandbyListValue, inputBg, border, textPrimary, textMuted);
             _standbyInput.TextChanged += OnRuleChanged;
 
-            _freeInput = AddLabeledInput(rulesStack, "Free memory is lower than (MB)", _config.FreeMemoryValue, inputBg, border, textPrimary, textMuted);
+            _freeInput = AddLabeledInput(rulesStack, Loc.T("lbl_free_mem"), _config.FreeMemoryValue, inputBg, border, textPrimary, textMuted);
             _freeInput.TextChanged += OnRuleChanged;
 
-            _pollingInput = AddLabeledInput(rulesStack, "Memory polling rate (ms)", _config.PollingRateSTR, inputBg, border, textPrimary, textMuted);
+            _pollingInput = AddLabeledInput(rulesStack, Loc.T("lbl_polling"), _config.PollingRateSTR, inputBg, border, textPrimary, textMuted);
             _pollingInput.TextChanged += OnRuleChanged;
 
             int exclCount = _config.ExclusionList != null ? _config.ExclusionList.Count : 0;
-            _exclusionBtn = MakePillButton(string.Format("Exclusion List ({0})", exclCount), dark ? "#1E293B" : "#E2E8F0", textPrimary, double.NaN, 34);
+            _exclusionBtn = MakePillButton(Loc.F("btn_exclusion", exclCount), dark ? "#1E293B" : "#E2E8F0", textPrimary, double.NaN, 34);
             _exclusionBtn.Margin = new Thickness(0, 8, 0, 0);
             _exclusionBtn.Click += OnExclusionClick;
             rulesStack.Children.Add(_exclusionBtn);
@@ -367,7 +376,7 @@ namespace ListCleaner
             StackPanel timerStack = new StackPanel();
             timerStack.Children.Add(new TextBlock
             {
-                Text = "TIMER & SYSTEM",
+                Text = Loc.T("sec_timer"),
                 FontSize = 11,
                 FontWeight = FontWeights.Bold,
                 Foreground = B("#10B981"),
@@ -376,7 +385,7 @@ namespace ListCleaner
 
             _customTimerCheck = new CheckBox
             {
-                Content = "Enable custom timer resolution",
+                Content = Loc.T("chk_custom_timer"),
                 IsChecked = _config.CustomTimer,
                 Foreground = textPrimary,
                 FontSize = 12.5,
@@ -391,7 +400,7 @@ namespace ListCleaner
             resInputRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(95) });
             resInputRow.Children.Add(new TextBlock
             {
-                Text = "Wanted resolution (ms)",
+                Text = Loc.T("lbl_wanted_res"),
                 Foreground = textMuted,
                 FontSize = 12,
                 VerticalAlignment = VerticalAlignment.Center
@@ -418,14 +427,14 @@ namespace ListCleaner
             Grid resChips = new Grid { Margin = new Thickness(0, 0, 0, 10) };
             for (int i = 0; i < 3; i++)
                 resChips.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            resChips.Children.Add(MakeResChip(0, "CUR", stripBg, textPrimary, textMuted, out _curResText));
-            resChips.Children.Add(MakeResChip(1, "MIN", stripBg, textPrimary, textMuted, out _minResText));
-            resChips.Children.Add(MakeResChip(2, "MAX", stripBg, textPrimary, textMuted, out _maxResText));
+            resChips.Children.Add(MakeResChip(0, Loc.T("chip_cur"), stripBg, textPrimary, textMuted, out _curResText));
+            resChips.Children.Add(MakeResChip(1, Loc.T("chip_min"), stripBg, textPrimary, textMuted, out _minResText));
+            resChips.Children.Add(MakeResChip(2, Loc.T("chip_max"), stripBg, textPrimary, textMuted, out _maxResText));
             timerStack.Children.Add(resChips);
 
             _startMinimizedCheck = new CheckBox
             {
-                Content = "Start minimized & auto-monitor",
+                Content = Loc.T("chk_start_min"),
                 IsChecked = _config.StartMinimized,
                 Foreground = textPrimary,
                 FontSize = 12,
@@ -437,7 +446,7 @@ namespace ListCleaner
 
             _taskSchedulerCheck = new CheckBox
             {
-                Content = "Start on logon (Task Scheduler)",
+                Content = Loc.T("chk_task_sched"),
                 IsChecked = TaskSchedulerHelper.IsEnabled(),
                 Foreground = textPrimary,
                 FontSize = 12,
@@ -452,7 +461,7 @@ namespace ListCleaner
             hkRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             _hotkeyCheck = new CheckBox
             {
-                Content = "Purge hotkey",
+                Content = Loc.T("chk_hotkey"),
                 IsChecked = _config.HotkeyEnabled,
                 Foreground = textPrimary,
                 FontSize = 12,
@@ -480,7 +489,7 @@ namespace ListCleaner
             _hotkeyBox.GotFocus += delegate
             {
                 _capturingHotkey = true;
-                _hotkeyBox.Text = "Press keys...";
+                _hotkeyBox.Text = Loc.T("hotkey_press");
             };
             _hotkeyBox.LostFocus += delegate
             {
@@ -507,19 +516,19 @@ namespace ListCleaner
             actionBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
             actionBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.25, GridUnitType.Star) });
 
-            _startBtn = MakePillButton("START MONITORING", "#10B981", Brushes.White, double.NaN, 40);
+            _startBtn = MakePillButton(Loc.T("btn_start"), "#10B981", Brushes.White, double.NaN, 40);
             _startBtn.FontSize = 12.5;
             _startBtn.Click += delegate { _engine.Start(); };
             Grid.SetColumn(_startBtn, 0);
             actionBar.Children.Add(_startBtn);
 
-            _stopBtn = MakePillButton("STOP", "#475569", Brushes.White, double.NaN, 40);
+            _stopBtn = MakePillButton(Loc.T("btn_stop"), "#475569", Brushes.White, double.NaN, 40);
             _stopBtn.FontSize = 12.5;
             _stopBtn.Click += delegate { _engine.Stop(); };
             Grid.SetColumn(_stopBtn, 2);
             actionBar.Children.Add(_stopBtn);
 
-            _purgeBtn = MakePillButton("PURGE STANDBY LIST", "#F43F5E", Brushes.White, double.NaN, 40);
+            _purgeBtn = MakePillButton(Loc.T("btn_purge"), "#F43F5E", Brushes.White, double.NaN, 40);
             _purgeBtn.FontSize = 12.5;
             _purgeBtn.Click += delegate { _engine.PurgeNow(); };
             Grid.SetColumn(_purgeBtn, 4);
@@ -531,7 +540,7 @@ namespace ListCleaner
             // 6. FOOTER
             _footerNote = new TextBlock
             {
-                Text = "List Cleaner v1.0  •  Same core engine as ISLC  •  Minimize sends to system tray",
+                Text = Loc.T("footer"),
                 FontSize = 11,
                 Foreground = textMuted,
                 HorizontalAlignment = HorizontalAlignment.Center
@@ -749,20 +758,23 @@ namespace ListCleaner
             _trayIcon.Visible = true;
 
             Forms.ContextMenuStrip menu = new Forms.ContextMenuStrip();
-            menu.Items.Add("Open List Cleaner", null, delegate { RestoreFromTray(); });
-            _trayToggleItem = new Forms.ToolStripMenuItem("Start Monitoring", null, delegate
+            _trayOpenItem = new Forms.ToolStripMenuItem(Loc.T("tray_open"), null, delegate { RestoreFromTray(); });
+            menu.Items.Add(_trayOpenItem);
+            _trayToggleItem = new Forms.ToolStripMenuItem(Loc.T("tray_start"), null, delegate
             {
                 if (_engine.IsActive) _engine.Stop();
                 else _engine.Start();
             });
             menu.Items.Add(_trayToggleItem);
-            menu.Items.Add("Purge Standby List Now", null, delegate { _engine.PurgeNow(); });
+            _trayPurgeItem = new Forms.ToolStripMenuItem(Loc.T("tray_purge"), null, delegate { _engine.PurgeNow(); });
+            menu.Items.Add(_trayPurgeItem);
             menu.Items.Add(new Forms.ToolStripSeparator());
-            menu.Items.Add("Exit", null, delegate
+            _trayExitItem = new Forms.ToolStripMenuItem(Loc.T("tray_exit"), null, delegate
             {
                 _isClosingForReal = true;
                 Close();
             });
+            menu.Items.Add(_trayExitItem);
 
             _trayIcon.ContextMenuStrip = menu;
             _trayIcon.DoubleClick += delegate { RestoreFromTray(); };
@@ -862,22 +874,22 @@ namespace ListCleaner
             _stopBtn.Background = active ? B("#F59E0B") : B("#475569");
 
             if (_trayToggleItem != null)
-                _trayToggleItem.Text = active ? "Stop Monitoring" : "Start Monitoring";
+                _trayToggleItem.Text = active ? Loc.T("tray_stop") : Loc.T("tray_start");
 
             if (!active)
             {
                 _statusPill.Background = B("#334155");
-                _statusPillText.Text = "IDLE";
+                _statusPillText.Text = Loc.T("status_idle");
             }
             else if (!string.IsNullOrEmpty(_engine.ActiveExcludedApp))
             {
                 _statusPill.Background = B("#D97706");
-                _statusPillText.Text = "PAUSED: " + _engine.ActiveExcludedApp;
+                _statusPillText.Text = Loc.F("status_paused", _engine.ActiveExcludedApp);
             }
             else
             {
                 _statusPill.Background = B("#059669");
-                _statusPillText.Text = "ACTIVE";
+                _statusPillText.Text = Loc.T("status_active");
             }
         }
 
@@ -893,7 +905,7 @@ namespace ListCleaner
             double availRatio = snap.TotalMemoryMB > 0 ? (double)snap.AvailableMemoryMB / snap.TotalMemoryMB : 0;
             if (availRatio > 1) availRatio = 1;
             _availBarFill.Width = Math.Max(0, 130.0 * availRatio);
-            _availPctText.Text = string.Format("{0:0}% free of total", availRatio * 100.0);
+            _availPctText.Text = Loc.F("kpi_free_pct", availRatio * 100.0);
 
             ulong listThresh = 1024;
             ulong.TryParse(_config.StandbyListValue, out listThresh);
@@ -901,11 +913,11 @@ namespace ListCleaner
             double standbyRatio = (double)snap.StandbyListMB / listThresh;
             if (standbyRatio > 1) standbyRatio = 1;
             _standbyBarFill.Width = Math.Max(0, 130.0 * standbyRatio);
-            _standbyThreshText.Text = string.Format("Trigger ≥ {0:N0} MB", listThresh);
+            _standbyThreshText.Text = Loc.F("kpi_trig_gte", listThresh);
 
             ulong freeThresh = 8192;
             ulong.TryParse(_config.FreeMemoryValue, out freeThresh);
-            _freeThreshText.Text = string.Format("Trigger ≤ {0:N0} MB", freeThresh);
+            _freeThreshText.Text = Loc.F("kpi_trig_lte", freeThresh);
 
             _curResText.Text = string.Format("{0:0.000} ms", snap.CurrentTimerMs);
             _minResText.Text = string.Format("{0:0.000} ms", snap.MinTimerMs);
@@ -918,12 +930,12 @@ namespace ListCleaner
                 if (!string.IsNullOrEmpty(snap.ExcludedAppRunning))
                 {
                     _statusPill.Background = B("#D97706");
-                    _statusPillText.Text = "PAUSED: " + snap.ExcludedAppRunning;
+                    _statusPillText.Text = Loc.F("status_paused", snap.ExcludedAppRunning);
                 }
                 else
                 {
                     _statusPill.Background = B("#059669");
-                    _statusPillText.Text = "ACTIVE";
+                    _statusPillText.Text = Loc.T("status_active");
                 }
             }
         }
@@ -966,7 +978,7 @@ namespace ListCleaner
                 _suppressUiEvents = true;
                 _taskSchedulerCheck.IsChecked = !enable;
                 _suppressUiEvents = false;
-                MessageBox.Show("Could not update Task Scheduler entry. Ensure List Cleaner is running as Administrator.", "Task Scheduler", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(Loc.T("task_err_msg"), Loc.T("task_err_title"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -1023,7 +1035,17 @@ namespace ListCleaner
             win.Owner = this;
             win.ShowDialog();
             int exclCount = _config.ExclusionList != null ? _config.ExclusionList.Count : 0;
-            _exclusionBtn.Content = string.Format("Exclusion List ({0})", exclCount);
+            _exclusionBtn.Content = Loc.F("btn_exclusion", exclCount);
+        }
+
+        private void OnLangToggle(object sender, RoutedEventArgs e)
+        {
+            string next = (Loc.Current == "tr") ? "en" : "tr";
+            Loc.Current = next;
+            _config.Language = next;
+            ConfigManager.Save(_config);
+
+            RefreshUiAfterRebuild();
         }
 
         private void OnPinToggle(object sender, RoutedEventArgs e)
@@ -1031,7 +1053,7 @@ namespace ListCleaner
             _config.AlwaysOnTop = !_config.AlwaysOnTop;
             Topmost = _config.AlwaysOnTop;
             ConfigManager.Save(_config);
-            _pinBtn.Content = _config.AlwaysOnTop ? "Pinned" : "Pin";
+            _pinBtn.Content = _config.AlwaysOnTop ? Loc.T("pinned") : Loc.T("pin");
             _pinBtn.Background = _config.AlwaysOnTop ? B("#0EA5E9") : (_config.DarkMode ? B("#1E293B") : B("#E2E8F0"));
             _pinBtn.Foreground = _config.AlwaysOnTop ? Brushes.White : (_config.DarkMode ? B("#F1F5F9") : B("#0F172A"));
         }
@@ -1041,12 +1063,21 @@ namespace ListCleaner
             _config.DarkMode = !_config.DarkMode;
             ConfigManager.Save(_config);
 
+            RefreshUiAfterRebuild();
+        }
+
+        private void RefreshUiAfterRebuild()
+        {
             _suppressUiEvents = true;
             BuildUi();
             _suppressUiEvents = false;
 
             if (_hwndSource != null)
                 NativeMethods.SetWindowDarkTitleBar(_hwndSource.Handle, _config.DarkMode);
+
+            if (_trayOpenItem != null) _trayOpenItem.Text = Loc.T("tray_open");
+            if (_trayPurgeItem != null) _trayPurgeItem.Text = Loc.T("tray_purge");
+            if (_trayExitItem != null) _trayExitItem.Text = Loc.T("tray_exit");
 
             UpdateUiFromSnapshot(_engine.TakeSnapshot());
             UpdateActiveButtons(_engine.IsActive);

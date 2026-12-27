@@ -10,5 +10,6 @@
   "DarkMode": true,
   "HotkeyEnabled": false,
   "HotkeyModifiers": 3,
-  "HotkeyVKey": 80
+  "HotkeyVKey": 80,
+  "Language": "en"
 }
