@@ -1,0 +1,15 @@
+# Build outputs
+*.exe
+*.pdb
+*.dll
+bin/
+obj/
+
+# Local user config
+config.json
+
+# OS / Editor
+Thumbs.db
+.DS_Store
+.vs/
+.vscode/

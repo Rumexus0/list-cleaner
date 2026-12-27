@@ -1,0 +1,14 @@
+{
+  "StandbyListValue": "1024",
+  "FreeMemoryValue": "8192",
+  "StartMinimized": false,
+  "AlwaysOnTop": false,
+  "CustomTimer": false,
+  "WantedResolution": 0.5,
+  "PollingRateSTR": "1000",
+  "ExclusionList": [],
+  "DarkMode": true,
+  "HotkeyEnabled": false,
+  "HotkeyModifiers": 3,
+  "HotkeyVKey": 80
+}
