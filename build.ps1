@@ -34,7 +34,8 @@ $argsList = @(
     "/platform:x64",
     "/optimize+",
     "/out:`"$outExe`"",
-    "/win32manifest:`"$(Join-Path $srcDir 'app.manifest')`""
+    "/win32manifest:`"$(Join-Path $srcDir 'app.manifest')`"",
+    "/win32icon:`"$(Join-Path $srcDir 'app.ico')`""
 )
 
 foreach ($r in $refs) { $argsList += "/reference:`"$r`"" }

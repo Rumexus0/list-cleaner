@@ -21,6 +21,7 @@ namespace ListCleaner
         private readonly MonitoringEngine _engine;
         private readonly bool _startMinimizedArg;
         private bool _isClosingForReal;
+        private bool _shownHiddenTip;
         private bool _capturingHotkey;
         private bool _suppressUiEvents;
 
@@ -94,6 +95,7 @@ namespace ListCleaner
 
             BuildUi();
             SetupTrayIcon();
+            ApplyWindowIcon();
 
             _engine.SnapshotUpdated += OnSnapshotUpdated;
             _engine.ActiveStateChanged += OnActiveStateChanged;
@@ -754,7 +756,15 @@ namespace ListCleaner
         {
             _trayIcon = new Forms.NotifyIcon();
             _trayIcon.Text = "List Cleaner";
-            _trayIcon.Icon = CreateAppIcon();
+            try
+            {
+                string exePath = System.Reflection.Assembly.GetExecutingAssembly().Location;
+                _trayIcon.Icon = System.Drawing.Icon.ExtractAssociatedIcon(exePath) ?? CreateAppIcon();
+            }
+            catch
+            {
+                _trayIcon.Icon = CreateAppIcon();
+            }
             _trayIcon.Visible = true;
 
             Forms.ContextMenuStrip menu = new Forms.ContextMenuStrip();
@@ -807,8 +817,40 @@ namespace ListCleaner
             }
         }
 
+        private void ApplyWindowIcon()
+        {
+            try
+            {
+                string exePath = System.Reflection.Assembly.GetExecutingAssembly().Location;
+                using (System.Drawing.Icon ico = System.Drawing.Icon.ExtractAssociatedIcon(exePath))
+                {
+                    if (ico != null)
+                    {
+                        this.Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(
+                            ico.Handle,
+                            System.Windows.Int32Rect.Empty,
+                            System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void HideToTray(bool showBalloon)
+        {
+            WindowState = WindowState.Minimized;
+            ShowInTaskbar = false;
+            Hide();
+            if (showBalloon && !_shownHiddenTip && _trayIcon != null)
+            {
+                _shownHiddenTip = true;
+                _trayIcon.ShowBalloonTip(2500, "List Cleaner", Loc.T("tray_hidden_msg"), Forms.ToolTipIcon.Info);
+            }
+        }
+
         private void RestoreFromTray()
         {
+            ShowInTaskbar = true;
             Show();
             WindowState = WindowState.Normal;
             Activate();
@@ -817,7 +859,7 @@ namespace ListCleaner
         private void OnWindowStateChanged(object sender, EventArgs e)
         {
             if (WindowState == WindowState.Minimized)
-                Hide();
+                HideToTray(false);
         }
 
         private void OnWindowClosing(object sender, System.ComponentModel.CancelEventArgs e)
@@ -825,8 +867,7 @@ namespace ListCleaner
             if (!_isClosingForReal)
             {
                 e.Cancel = true;
-                WindowState = WindowState.Minimized;
-                Hide();
+                HideToTray(true);
                 return;
             }
 

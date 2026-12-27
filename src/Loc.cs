@@ -91,13 +91,14 @@ namespace ListCleaner
             { "btn_start", "START MONITORING" },
             { "btn_stop", "STOP" },
             { "btn_purge", "PURGE STANDBY LIST" },
-            { "footer", "List Cleaner v1.1  •  Open-Source ISLC Alternative  •  Minimize sends to system tray" },
+            { "footer", "List Cleaner v1.2  •  Open-Source ISLC Alternative  •  Close hides to system tray" },
 
             { "tray_open", "Open List Cleaner" },
             { "tray_start", "Start Monitoring" },
             { "tray_stop", "Stop Monitoring" },
             { "tray_purge", "Purge Standby List Now" },
             { "tray_exit", "Exit" },
+            { "tray_hidden_msg", "Running in the background. Click the tray icon to reopen." },
 
             { "task_err_title", "Task Scheduler" },
             { "task_err_msg", "Could not update Task Scheduler entry. Ensure List Cleaner is running as Administrator." },
@@ -160,13 +161,14 @@ namespace ListCleaner
             { "btn_start", "İZLEMEYİ BAŞLAT" },
             { "btn_stop", "DURDUR" },
             { "btn_purge", "BELLEĞİ TEMİZLE" },
-            { "footer", "List Cleaner v1.1  •  Açık Kaynak ISLC Alternatifi  •  Küçültünce tepsiye iner" },
+            { "footer", "List Cleaner v1.2  •  Açık Kaynak ISLC Alternatifi  •  Kapatınca arka planda çalışır" },
 
             { "tray_open", "List Cleaner'ı Aç" },
             { "tray_start", "İzlemeyi Başlat" },
             { "tray_stop", "İzlemeyi Durdur" },
             { "tray_purge", "Bekleme Listesini Şimdi Temizle" },
             { "tray_exit", "Çıkış" },
+            { "tray_hidden_msg", "Arka planda çalışmaya devam ediyor. Açmak için tepsi simgesine tıklayın." },
 
             { "task_err_title", "Görev Zamanlayıcı" },
             { "task_err_msg", "Görev Zamanlayıcı kaydı güncellenemedi. List Cleaner'ı Yönetici olarak çalıştırdığınızdan emin olun." },
